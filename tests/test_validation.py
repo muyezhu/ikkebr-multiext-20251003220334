@@ -158,5 +158,45 @@ class TestValidation(unittest.TestCase):
         self.assertTrue(is_valid_multipart_suffix("file.log.txt", {r"\.log\.txt"}))
         self.assertTrue(is_valid_multipart_suffix("file.log", {r".*\.log"})) # More flexible regex
 
+    def test_is_valid_multipart_suffix_strict_flag(self):
+        # Test strict=True (default behavior - entire suffix must match)
+        self.assertTrue(is_valid_multipart_suffix("file.cdx.json", {".cdx.json"}, strict=True))
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.cdx.json", {".cdx.json"}, strict=True))
+        self.assertTrue(is_valid_multipart_suffix("archive.tar.gz", {".tar.gz"}, strict=True))
+        self.assertFalse(is_valid_multipart_suffix("archive.tar.gz", {".gz"}, strict=True))
+        
+        # Test strict=False (filename must end with the suffix)
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", {".cdx.json"}, strict=False))
+        self.assertTrue(is_valid_multipart_suffix("file.cdx.json", {".cdx.json"}, strict=False))
+        self.assertTrue(is_valid_multipart_suffix("archive.tar.gz", {".gz"}, strict=False))
+        self.assertTrue(is_valid_multipart_suffix("archive.tar.gz", {".tar.gz"}, strict=False))
+        self.assertFalse(is_valid_multipart_suffix("archive.tar.gz.bak", {".tar.gz"}, strict=False))
+        
+        # Test with case sensitivity
+        self.assertTrue(is_valid_multipart_suffix("file.CDX.JSON", {".cdx.json"}, strict=False, case_sensitive=False))
+        self.assertFalse(is_valid_multipart_suffix("file.CDX.JSON", {".cdx.json"}, strict=False, case_sensitive=True))
+        self.assertTrue(is_valid_multipart_suffix("file.CDX.JSON", {".CDX.JSON"}, strict=False, case_sensitive=True))
+        
+        # Test with single part suffix
+        self.assertTrue(is_valid_multipart_suffix("document.pdf", {".pdf"}, strict=False))
+        self.assertTrue(is_valid_multipart_suffix("document.pdf", {".pdf"}, strict=True))
+        self.assertTrue(is_valid_multipart_suffix("my.document.pdf", {".pdf"}, strict=False))
+        self.assertFalse(is_valid_multipart_suffix("my.document.pdf", {".pdf"}, strict=True))
+        
+        # Test with regex in non-strict mode
+        self.assertTrue(is_valid_multipart_suffix("file.cdx.json", r".*\.json", strict=False))
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", r".*\.json", strict=False))
+        self.assertFalse(is_valid_multipart_suffix("file.cdx.json.bak", r".*\.json", strict=False))
+        
+        # Test edge cases
+        self.assertFalse(is_valid_multipart_suffix("", {".json"}, strict=False))
+        self.assertFalse(is_valid_multipart_suffix("no_suffix", {".json"}, strict=False))
+        self.assertTrue(is_valid_multipart_suffix(".bashrc", {".bashrc"}, strict=False))
+        self.assertTrue(is_valid_multipart_suffix(".bashrc", {".bashrc"}, strict=True))
+        
+        # Test with Path objects
+        self.assertTrue(is_valid_multipart_suffix(Path("my.project.bom.cdx.json"), {".cdx.json"}, strict=False))
+        self.assertFalse(is_valid_multipart_suffix(Path("my.project.bom.cdx.json"), {".cdx.json"}, strict=True))
+
 if __name__ == '__main__':
     unittest.main()

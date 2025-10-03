@@ -1,6 +1,7 @@
 from typing import Iterable
 import os # Required for os.PathLike type hint
 import re # For regex matching
+from pathlib import Path
 from multiext.parser import get_full_suffix, get_suffix_parts
 
 def has_multipart_suffix(filename_or_path: str | os.PathLike) -> bool:
@@ -42,27 +43,36 @@ def has_multipart_suffix(filename_or_path: str | os.PathLike) -> bool:
 def is_valid_multipart_suffix(
     filename_or_path: str | os.PathLike,
     valid_suffixes: Iterable[str] | str,
-    case_sensitive: bool = False
+    case_sensitive: bool = False,
+    strict: bool = True
 ) -> bool:
     """
-    Validates if the full suffix of a filename matches any of the provided valid suffixes.
+    Validates if the suffix of a filename matches any of the provided valid suffixes.
 
-    This function compares the complete suffix (e.g., ".tar.gz") against a list of
-    acceptable full suffixes. It can perform case-sensitive or case-insensitive
-    comparisons and also supports regex matching for suffixes.
+    This function can work in two modes:
+    - strict=True (default): Compares the complete suffix (e.g., ".tar.gz") against
+      the valid suffixes. The entire suffix must match exactly.
+    - strict=False: Checks if the filename ends with any of the valid suffixes,
+      allowing for additional suffix parts before the matching suffix.
+
+    It can perform case-sensitive or case-insensitive comparisons and also supports 
+    regex matching for suffixes.
 
     Args:
         filename_or_path: The filename or path string.
-        valid_suffixes: An iterable of valid full suffixes (e.g., {".tar.gz", ".zip"})
+        valid_suffixes: An iterable of valid suffixes (e.g., {".tar.gz", ".zip"})
                           or a single suffix string (e.g., ".tar.gz").
                           Each suffix should include the leading dot.
                           Suffixes can be strings or regex patterns.
         case_sensitive: If True, the comparison is case-sensitive. Defaults to False.
+        strict: If True, the entire suffix must match. If False, the filename
+                must end with the suffix. Defaults to True for backward compatibility.
 
     Returns:
-        True if the filename's full suffix matches any of the valid_suffixes,
-        respecting case_sensitive and regex rules. False otherwise.
-        Also returns False if the filename has no suffix.
+        True if the filename's suffix matches any of the valid_suffixes,
+        respecting case_sensitive, strict, and regex rules. False otherwise.
+        Also returns False if the filename has no suffix (in strict mode) or 
+        doesn't end with any valid suffix (in non-strict mode).
 
     Examples:
         >>> is_valid_multipart_suffix("archive.tar.gz", {".tar.gz", ".zip"})
@@ -87,17 +97,40 @@ def is_valid_multipart_suffix(
         True
         >>> is_valid_multipart_suffix("myfile.ZST", ".zst") # Validating against a simple suffix
         True
-        >>> is_valid_multipart_suffix("myfile.zst", r".*\.zst$", case_sensitive=False) # Regex example
+        >>> is_valid_multipart_suffix("myfile.zst", r".*\\.zst$", case_sensitive=False) # Regex example
         True
-        >>> is_valid_multipart_suffix("myfile.ZST", r".*\.zst$", case_sensitive=True) # Regex case-sensitive
+        >>> is_valid_multipart_suffix("myfile.ZST", r".*\\.zst$", case_sensitive=True) # Regex case-sensitive
         False
-        >>> is_valid_multipart_suffix("myfile.ZST", r".*\.ZST$", case_sensitive=True) # Regex case-sensitive
+        >>> is_valid_multipart_suffix("myfile.ZST", r".*\\.ZST$", case_sensitive=True) # Regex case-sensitive
         True
+        >>> # Non-strict mode examples (checking if filename ends with suffix)
+        >>> is_valid_multipart_suffix("my.project.bom.cdx.json", {".cdx.json"}, strict=False)
+        True
+        >>> is_valid_multipart_suffix("my.project.bom.cdx.json", {".cdx.json"}, strict=True)
+        False  # Full suffix is .project.bom.cdx.json
+        >>> is_valid_multipart_suffix("archive.tar.gz.bak", {".tar.gz"}, strict=False)
+        False  # Doesn't end with .tar.gz
+        >>> is_valid_multipart_suffix("archive.tar.gz", {".gz"}, strict=False)
+        True  # Ends with .gz
     """
-    full_file_suffix = get_full_suffix(filename_or_path)
-
-    if not full_file_suffix:
-        return False
+    if strict:
+        # Original behavior: compare the entire suffix
+        full_file_suffix = get_full_suffix(filename_or_path)
+        
+        if not full_file_suffix:
+            return False
+        
+        suffix_to_check = full_file_suffix
+    else:
+        # New behavior: check if filename ends with any of the valid suffixes
+        # Get the filename as a string
+        filename = str(Path(filename_or_path).name)
+        
+        if not filename:
+            return False
+        
+        # We'll check against the filename directly
+        suffix_to_check = filename
 
     suffixes_to_check = [valid_suffixes] if isinstance(valid_suffixes, str) else valid_suffixes
 
@@ -113,17 +146,36 @@ def is_valid_multipart_suffix(
 
         if is_regex:
             flags = 0 if case_sensitive else re.IGNORECASE
-            if re.fullmatch(vs_item, full_file_suffix, flags):
-                return True
+            if strict:
+                # In strict mode, match the entire suffix
+                if re.fullmatch(vs_item, suffix_to_check, flags):
+                    return True
+            else:
+                # In non-strict mode, check if filename ends with the pattern
+                # Convert the pattern to an "ends with" pattern if not already
+                if re.search(vs_item + r'$', suffix_to_check, flags):
+                    return True
         else:
             # Plain string comparison
-            s_to_compare = full_file_suffix
-            vs_to_compare = vs_item
-            if not case_sensitive:
-                s_to_compare = full_file_suffix.lower()
-                vs_to_compare = vs_item.lower()
-
-            if s_to_compare == vs_to_compare:
-                return True
+            if strict:
+                # Original behavior: compare the entire suffix
+                s_to_compare = suffix_to_check
+                vs_to_compare = vs_item
+                if not case_sensitive:
+                    s_to_compare = suffix_to_check.lower()
+                    vs_to_compare = vs_item.lower()
+                
+                if s_to_compare == vs_to_compare:
+                    return True
+            else:
+                # New behavior: check if filename ends with the suffix
+                filename_to_compare = suffix_to_check
+                suffix_to_compare = vs_item
+                if not case_sensitive:
+                    filename_to_compare = suffix_to_check.lower()
+                    suffix_to_compare = vs_item.lower()
+                
+                if filename_to_compare.endswith(suffix_to_compare):
+                    return True
 
     return False
