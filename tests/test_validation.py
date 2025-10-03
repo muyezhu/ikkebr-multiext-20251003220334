@@ -92,6 +92,35 @@ class TestValidation(unittest.TestCase):
         self.assertTrue(is_valid_multipart_suffix("myfile.zst", ".zst"))
         self.assertTrue(is_valid_multipart_suffix("myfile.ZST", {".ZST"}))
 
+    def test_is_valid_multipart_suffix_non_strict(self):
+        filename = "my.project.bom.cdx.json"
+        self.assertTrue(
+            is_valid_multipart_suffix(
+                filename,
+                {".cdx.json"},
+            )
+        )
+        self.assertTrue(
+            is_valid_multipart_suffix(
+                filename,
+                ".cdx.json",
+            )
+        )
+        self.assertFalse(
+            is_valid_multipart_suffix(
+                filename,
+                {".cdx.json"},
+                strict=True,
+            )
+        )
+        self.assertFalse(
+            is_valid_multipart_suffix(
+                filename,
+                ".cdx.json",
+                strict=True,
+            )
+        )
+
     def test_is_valid_multipart_suffix_case_sensitive(self):
         # Case-sensitive True
         self.assertFalse(is_valid_multipart_suffix("archive.TAR.GZ", {".tar.gz"}, case_sensitive=True))

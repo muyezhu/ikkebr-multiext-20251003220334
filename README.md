@@ -129,6 +129,18 @@ print(f"Is 'photo.JPG' a valid image (regex, case-sensitive)? {multiext.is_valid
 print(f"Is 'photo.tiff' a valid image (regex)? {multiext.is_valid_multipart_suffix('photo.tiff', image_suffixes_regex)}")
 # Output: False
 
+# Non-strict matching when filenames include additional dots before the extension
+print(
+    "Is 'my.project.bom.cdx.json' recognized as a CycloneDX file? "
+    f"{multiext.is_valid_multipart_suffix('my.project.bom.cdx.json', {'.cdx.json'})}"
+)
+# Output: True
+print(
+    "Does strict matching require the entire suffix to match? "
+    f"{multiext.is_valid_multipart_suffix('my.project.bom.cdx.json', {'.cdx.json'}, strict=True)}"
+)
+# Output: False
+
 # --- Manipulation Examples ---
 new_filename1 = multiext.replace_multipart_suffix(filename1, ".zip")
 print(f"Replacing suffix of '{filename1}' with '.zip': {new_filename1}")

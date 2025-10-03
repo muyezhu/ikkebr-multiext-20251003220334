@@ -42,9 +42,11 @@ def has_multipart_suffix(filename_or_path: str | os.PathLike) -> bool:
 def is_valid_multipart_suffix(
     filename_or_path: str | os.PathLike,
     valid_suffixes: Iterable[str] | str,
-    case_sensitive: bool = False
+    case_sensitive: bool = False,
+    *,
+    strict: bool = False,
 ) -> bool:
-    """
+    r"""
     Validates if the full suffix of a filename matches any of the provided valid suffixes.
 
     This function compares the complete suffix (e.g., ".tar.gz") against a list of
@@ -58,6 +60,11 @@ def is_valid_multipart_suffix(
                           Each suffix should include the leading dot.
                           Suffixes can be strings or regex patterns.
         case_sensitive: If True, the comparison is case-sensitive. Defaults to False.
+        strict: If True, require the entire suffix (everything after the first dot)
+            to match the provided suffix or regex. If False (default), allow
+            validating against any trailing portion of the suffix. This is useful
+            for filenames that contain multiple dots before the actual extension,
+            such as "my.project.bom.cdx.json" when checking for ".cdx.json".
 
     Returns:
         True if the filename's full suffix matches any of the valid_suffixes,
@@ -93,6 +100,10 @@ def is_valid_multipart_suffix(
         False
         >>> is_valid_multipart_suffix("myfile.ZST", r".*\.ZST$", case_sensitive=True) # Regex case-sensitive
         True
+        >>> is_valid_multipart_suffix("my.project.bom.cdx.json", ".cdx.json")
+        True
+        >>> is_valid_multipart_suffix("my.project.bom.cdx.json", ".cdx.json", strict=True)
+        False
     """
     full_file_suffix = get_full_suffix(filename_or_path)
 
@@ -102,28 +113,32 @@ def is_valid_multipart_suffix(
     suffixes_to_check = [valid_suffixes] if isinstance(valid_suffixes, str) else valid_suffixes
 
     for vs_item in suffixes_to_check:
-        try:
-            # Attempt to compile the suffix item as a regex
-            # This is a simple way to check if it might be a regex.
-            # More robust checking might be needed for complex scenarios.
-            re.compile(vs_item)
-            is_regex = True
-        except re.error:
-            is_regex = False
+        if not isinstance(vs_item, str):
+            continue
 
-        if is_regex:
+        # Plain string comparison first
+        s_to_compare = full_file_suffix
+        vs_to_compare = vs_item
+        if not case_sensitive:
+            s_to_compare = full_file_suffix.lower()
+            vs_to_compare = vs_item.lower()
+
+        if vs_to_compare:
+            if strict:
+                comparison_result = s_to_compare == vs_to_compare
+            else:
+                comparison_result = s_to_compare.endswith(vs_to_compare)
+
+            if comparison_result:
+                return True
+
+        # Fallback to regex matching if the literal comparison failed
+        try:
             flags = 0 if case_sensitive else re.IGNORECASE
             if re.fullmatch(vs_item, full_file_suffix, flags):
                 return True
-        else:
-            # Plain string comparison
-            s_to_compare = full_file_suffix
-            vs_to_compare = vs_item
-            if not case_sensitive:
-                s_to_compare = full_file_suffix.lower()
-                vs_to_compare = vs_item.lower()
-
-            if s_to_compare == vs_to_compare:
-                return True
+        except re.error:
+            # Treat invalid regex patterns as plain strings only
+            continue
 
     return False
