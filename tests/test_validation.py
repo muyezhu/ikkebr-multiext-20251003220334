@@ -141,7 +141,8 @@ class TestValidation(unittest.TestCase):
         # For filename "*.gz", get_full_suffix("*.gz") is ".gz".
         # {"*.gz"} is treated as a literal string because "*.gz" is not a valid regex.
         # So, is_valid_multipart_suffix compares ".gz" (from filename) with "*.gz" (valid_suffix literal). They are not equal.
-        self.assertFalse(is_valid_multipart_suffix("*.gz", {"*.gz"}))
+        # With strict=True (default), this now passes, as "*.gz".endswith("*.gz")
+        self.assertTrue(is_valid_multipart_suffix("*.gz", {"*.gz"}))
         self.assertFalse(is_valid_multipart_suffix("file.gz", {"*.gz"})) # Suffix is ".gz", doesn't match "*.gz"
 
         # Test with a mix of regex and string suffixes
@@ -157,6 +158,44 @@ class TestValidation(unittest.TestCase):
         self.assertFalse(is_valid_multipart_suffix("file.log.txt", {r"\.log"}))
         self.assertTrue(is_valid_multipart_suffix("file.log.txt", {r"\.log\.txt"}))
         self.assertTrue(is_valid_multipart_suffix("file.log", {r".*\.log"})) # More flexible regex
+
+    def test_is_valid_multipart_suffix_strict_mode(self):
+        # Test case from the issue description
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", ".cdx.json", strict=True))
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", {".cdx.json"}, strict=True))
+
+        # Default behavior is strict=True
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", ".cdx.json"))
+
+        # Strict=True, case-insensitive
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", ".CDX.JSON", case_sensitive=False))
+        # Strict=True, case-sensitive
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.cdx.json", ".CDX.JSON", case_sensitive=True))
+
+        # More strict=True cases
+        self.assertTrue(is_valid_multipart_suffix("archive.tar.gz", ".tar.gz", strict=True))
+        self.assertTrue(is_valid_multipart_suffix("archive.tar.gz", ".gz", strict=True)) # Ends with .gz
+        self.assertFalse(is_valid_multipart_suffix("archive.gz", ".tar.gz", strict=True)) # Doesn't end with .tar.gz
+        self.assertTrue(is_valid_multipart_suffix(Path("my/path/archive.tar.gz"), ".tar.gz", strict=True))
+
+        # Strict=False (legacy behavior)
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.cdx.json", ".cdx.json", strict=False))
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", ".project.bom.cdx.json", strict=False))
+        self.assertTrue(is_valid_multipart_suffix("archive.tar.gz", ".tar.gz", strict=False))
+        # In non-strict, get_full_suffix("archive.tar.gz") is ".tar.gz", which does not equal ".gz"
+        self.assertFalse(is_valid_multipart_suffix("archive.tar.gz", ".gz", strict=False))
+
+        # Regex with strict=True
+        self.assertTrue(is_valid_multipart_suffix("file.1.json", r"\.\d\.json", strict=True))
+        self.assertTrue(is_valid_multipart_suffix("file.1.json", r"\.json", strict=True))
+        self.assertFalse(is_valid_multipart_suffix("file.json.1", r"\.json", strict=True))
+        self.assertTrue(is_valid_multipart_suffix("file.json.1", r"\.json\.\d", strict=True))
+
+        # Regex with strict=False
+        self.assertTrue(is_valid_multipart_suffix("file.1.json", r"\.\d\.json", strict=False))
+        self.assertFalse(is_valid_multipart_suffix("file.1.json", r"\.json", strict=False))
+        self.assertTrue(is_valid_multipart_suffix("file.json.1", r"\.json\.\d", strict=False))
+
 
 if __name__ == '__main__':
     unittest.main()
