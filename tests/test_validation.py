@@ -158,5 +158,51 @@ class TestValidation(unittest.TestCase):
         self.assertTrue(is_valid_multipart_suffix("file.log.txt", {r"\.log\.txt"}))
         self.assertTrue(is_valid_multipart_suffix("file.log", {r".*\.log"})) # More flexible regex
 
+    def test_is_valid_multipart_suffix_strings(self):
+        # Test case for strict
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", ".cdx.json", strict=False))
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.cdx.json", ".cdx.json", strict=True))
+
+        # With iterable `valid_suffixes`
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", {".cdx.json"}, strict=False))
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.cdx.json", {".cdx.json"}, strict=True))
+
+        # With full suffix
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", {".project.bom.cdx.json"}, strict=False))
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", {".project.bom.cdx.json"}, strict=True))
+
+        # Default (strict=False)
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", ".cdx.json"))
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", {".cdx.json"}))
+
+        # Default (case-insensitive)
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", ".cdx.json"))
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", {".cdx.json"}))
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", ".CDX.JSON"))
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", {".CDX.JSON"}))
+
+        # Case-sensitive (strict=False)
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", ".cdx.json", case_sensitive=True))
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", {".cdx.json"}, case_sensitive=True))
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.cdx.json", ".CDX.JSON", case_sensitive=True))
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.cdx.json", {".CDX.JSON"}, case_sensitive=True))
+
+        # Case-sensitive (strict)
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.cdx.json", ".cdx.json", case_sensitive=True, strict=True))
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.cdx.json", {".cdx.json"}, case_sensitive=True, strict=True))
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.cdx.json", ".CDX.JSON", case_sensitive=True, strict=True))
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.cdx.json", {".CDX.JSON"}, case_sensitive=True, strict=True))
+        self.assertTrue(is_valid_multipart_suffix("my_project_bom.cdx.json", ".cdx.json", case_sensitive=True, strict=True))
+        self.assertTrue(is_valid_multipart_suffix("my_project_bom.cdx.json", {".cdx.json"}, case_sensitive=True, strict=True))
+        self.assertFalse(is_valid_multipart_suffix("my_project_bom.cdx.json", ".CDX.JSON", case_sensitive=True, strict=True))
+        self.assertFalse(is_valid_multipart_suffix("my_project_bom.cdx.json", {".CDX.JSON"}, case_sensitive=True, strict=True))
+
+        # Check invalid regex string that returns true
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.(.json", ".(.json", case_sensitive=True, strict=False))
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.(.json", ".(.json", case_sensitive=True, strict=True))
+        self.assertTrue(is_valid_multipart_suffix("my_project_bom.(.json", ".(.json", case_sensitive=True, strict=False))
+        self.assertTrue(is_valid_multipart_suffix("my_project_bom.(.json", ".(.json", case_sensitive=True, strict=True))
+
+
 if __name__ == '__main__':
     unittest.main()
